@@ -1279,7 +1279,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     </div></section>
     <section class="module"><div class="module-title">04 — FX / MOTION</div><div class="knobs">
       <div class="knob-wrap"><div class="knob cursor-interaction" role="slider" tabindex="0" aria-label="Дилей" data-param="delay" data-min="0" data-max="100" data-value="24"><i class="needle"></i></div><div class="label">DELAY</div><div class="value"></div></div>
-      <div class="knob-wrap"><div class="knob cursor-interaction" role="slider" tabindex="0" aria-label="Реверберация" data-param="reverb" data-min="0" data-max="100" data-value="35"><i class="needle"></i></div><div class="label">REVERB</div><div class="value"></div></div>
+      <div class="knob-wrap"><div class="knob cursor-interaction" role="slider" tabindex="0" aria-label="Реверберация" data-param="reverb" data-min="0" data-max="100" data-value="35"><i class="needle"></i></div><div class="label">REVERB</div><div class="value"></div></div>\n      <div class="knob-wrap"><div class="knob cursor-interaction" role="slider" tabindex="0" aria-label="Дисторшен" data-param="distortion" data-min="0" data-max="100" data-value="0"><i class="needle"></i></div><div class="label">DISTORTION</div><div class="value"></div></div>
       <div class="knob-wrap"><div class="knob cursor-interaction" role="slider" tabindex="0" aria-label="ЛФО" data-param="lfo" data-min="0" data-max="100" data-value="22"><i class="needle"></i></div><div class="label">LFO RATE</div><div class="value"></div></div>
     </div></section>
   </div>
@@ -1294,7 +1294,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   const status=$('#synth-status');
   const audioButton=$('#audio-on');
   const shape=$('#shape');
-  let ctx=null,master=null,masterFilter=null,delay=null,delayFeedback=null,delayWet=null,reverb=null,reverbWet=null,lfo=null,lfoGain=null;
+  let ctx=null,master=null,masterFilter=null,distortion=null,delay=null,delayFeedback=null,delayWet=null,reverb=null,reverbWet=null,lfo=null,lfoGain=null;
   const voices=new Map();
   const clamp=(v,min=0,max=100)=>Math.max(min,Math.min(max,v));
   const labels={
@@ -1302,7 +1302,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     cutoff:v=>Math.round(180*Math.pow(120,v/100))+' Hz',res:v=>(.5+v/16).toFixed(1),env:v=>Math.round(v)+'%',
     attack:v=>(.005+Math.pow(v/100,2)*1.8).toFixed(2)+' s',sustain:v=>Math.round(v)+'%',
     release:v=>(.04+Math.pow(v/100,2)*3.5).toFixed(2)+' s',delay:v=>Math.round(v)+'%',
-    reverb:v=>Math.round(v)+'%',lfo:v=>(.1+v/9).toFixed(1)+' Hz'
+    reverb:v=>Math.round(v)+'%',distortion:v=>Math.round(v)+'%',lfo:v=>(.1+v/9).toFixed(1)+' Hz'
   };
   function setParam(name,value){
     params[name]=clamp(Number(value));
@@ -1355,7 +1355,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       ctx=new AudioContextClass();
       master=ctx.createGain();master.gain.value=.72;
       masterFilter=ctx.createBiquadFilter();masterFilter.type='lowpass';
-      masterFilter.connect(master);master.connect(ctx.destination);
+      distortion=ctx.createWaveShaper();distortion.oversample="4x";\n      masterFilter.connect(distortion);distortion.connect(master);master.connect(ctx.destination);
       delay=ctx.createDelay(1.2);delayFeedback=ctx.createGain();delayWet=ctx.createGain();
       const delaySend=ctx.createGain();delaySend.gain.value=1;
       masterFilter.connect(delaySend);delaySend.connect(delay);delay.connect(delayFeedback);delayFeedback.connect(delay);delay.connect(delayWet);delayWet.connect(master);
@@ -1379,7 +1379,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     smooth(delay.delayTime,.08+params.delay/100*.62);
     smooth(delayFeedback.gain,Math.min(.72,params.delay/100*.68));
     smooth(delayWet.gain,params.delay/100*.42);
-    smooth(reverbWet.gain,params.reverb/100*.5);
+    smooth(reverbWet.gain,params.reverb/100*.5);\n    if(distortion)distortion.curve=makeDistortionCurve(params.distortion);
     smooth(lfo.frequency,.1+params.lfo/9);
     smooth(lfoGain.gain,params.lfo/100*18);
     voices.forEach(voice=>{
@@ -1391,7 +1391,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       if(voice.vibratoDepth)voice.vibratoDepth.gain.setTargetAtTime(params.lfo/100*5,now,.04);
     });
   }
-  function makeWave(amount,shapeType=shape.value){
+  function makeDistortionCurve(amount){\n    const size=2048,curve=new Float32Array(size);\n    if(amount<=0){for(let i=0;i<size;i++)curve[i]=2*i/(size-1)-1;return curve;}\n    const drive=1+amount*.35,normalizer=Math.tanh(drive);\n    for(let i=0;i<size;i++){const x=2*i/(size-1)-1;curve[i]=Math.tanh(drive*x)/normalizer;}\n    return curve;\n  }\n  function makeWave(amount,shapeType=shape.value){
     const harmonics=32,real=new Float32Array(harmonics+1),imag=new Float32Array(harmonics+1);
     const morph=amount/100;
     for(let n=1;n<=harmonics;n++){
@@ -1479,9 +1479,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   window.addEventListener('blur',()=>{held.forEach(noteOff);held.clear()});
   audioButton.addEventListener('click',startAudio);
   const presets={
-    1:{wt:8,detune:8,sub:4,cutoff:36,res:18,env:30,attack:5,sustain:50,release:18,delay:8,reverb:18,lfo:5},
-    2:{wt:55,detune:38,sub:20,cutoff:68,res:28,env:55,attack:4,sustain:80,release:26,delay:30,reverb:28,lfo:25},
-    3:{wt:76,detune:25,sub:10,cutoff:48,res:22,env:65,attack:72,sustain:75,release:75,delay:42,reverb:68,lfo:16}
+    1:{wt:8,detune:8,sub:4,cutoff:36,res:18,env:30,attack:5,sustain:50,release:18,delay:8,reverb:18,distortion:8,lfo:5},
+    2:{wt:55,detune:38,sub:20,cutoff:68,res:28,env:55,attack:4,sustain:80,release:26,delay:30,reverb:28,distortion:28,lfo:25},
+    3:{wt:76,detune:25,sub:10,cutoff:48,res:22,env:65,attack:72,sustain:75,release:75,delay:42,reverb:68,distortion:12,lfo:16}
   };
   root.querySelectorAll('.preset').forEach(button=>button.addEventListener('click',()=>{
     Object.entries(presets[button.dataset.preset]||{}).forEach(([name,value])=>setParam(name,value));startAudio();
