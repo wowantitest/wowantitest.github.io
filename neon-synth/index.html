@@ -1421,7 +1421,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     const size=2048,curve=new Float32Array(size),drive=1+amount*.12;
     for(let i=0;i<size;i++){
       const x=2*i/(size-1)-1,u=(x*drive+1)/4,fract=u-Math.floor(u);
-      curve[i]=2*Math.abs(2*fract-1)-1;
+      curve[i]=1-4*Math.abs(fract-.5);
     }
     return curve;
   }
